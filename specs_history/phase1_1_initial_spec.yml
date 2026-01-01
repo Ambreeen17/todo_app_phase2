@@ -1,0 +1,1445 @@
+---
+# TODO App - Spec-Kit Plus Format (YAML)
+# Version: 0.1.0
+# Date: 2025-12-30
+# Stage: Initial Specification
+# Phase: 1 (Foundation)
+
+metadata:
+  product: "TODO App"
+  version: "0.1.0"
+  purpose: "CLI-based task management system for individual users"
+  created_date: "2025-12-30"
+  spec_format: "Spec-Kit Plus"
+  file_location: "C:\\TODO-APP\\SPEC.md"
+
+scope:
+  in_scope:
+    - Single-user task management (personal use)
+    - Flexible storage backends (JSON, SQLite)
+    - Dual interface modes (command-based, interactive REPL)
+    - Task organization via categories and priorities
+    - Due date tracking with overdue detection
+
+  out_of_scope:
+    - Multi-user collaboration
+    - Cloud sync
+    - Mobile app
+    - Recurring todos
+    - Email notifications
+
+---
+
+## Data Models
+
+data_models:
+  Todo:
+    description: "Core task entity"
+    fields:
+      id:
+        type: "UUID v4"
+        auto_generated: true
+        immutable: true
+        unique: true
+        example: "550e8400-e29b-41d4-a716-446655440000"
+
+      title:
+        type: "string"
+        required: true
+        min_length: 1
+        max_length: 500
+        validation: "Non-empty, no leading/trailing whitespace"
+        example: "Buy groceries"
+
+      description:
+        type: "string"
+        required: false
+        min_length: 0
+        max_length: 2000
+        default: ""
+        example: "Get milk, eggs, cheese from Whole Foods"
+
+      category:
+        type: "string"
+        required: false
+        min_length: 1
+        max_length: 50
+        default: "General"
+        validation: "Must match existing category name"
+        example: "Personal"
+
+      priority:
+        type: "enum"
+        values:
+          - "High"
+          - "Medium"
+          - "Low"
+        default: "Medium"
+        validation: "Case-sensitive, one of exactly: High, Medium, Low"
+        example: "High"
+
+      status:
+        type: "enum"
+        values:
+          - "pending"
+          - "completed"
+        default: "pending"
+        validation: "One of: pending, completed"
+        read_only: false
+        example: "pending"
+
+      due_date:
+        type: "date"
+        required: false
+        format: "ISO 8601 (YYYY-MM-DD)"
+        constraint: "due_date >= today (if set, cannot be past date)"
+        default: null
+        example: "2025-01-15"
+
+      created_at:
+        type: "ISO 8601 timestamp"
+        format: "YYYY-MM-DDTHH:MM:SSZ"
+        immutable: true
+        set_by: "System (current UTC time)"
+        example: "2025-01-10T09:30:00Z"
+
+      completed_at:
+        type: "ISO 8601 timestamp"
+        required: false
+        format: "YYYY-MM-DDTHH:MM:SSZ"
+        default: null
+        set_by: "System when status changes to completed"
+        example: "2025-01-12T14:45:00Z"
+
+      updated_at:
+        type: "ISO 8601 timestamp"
+        format: "YYYY-MM-DDTHH:MM:SSZ"
+        auto_update: true
+        set_by: "System (current UTC time)"
+        example: "2025-01-12T14:45:00Z"
+
+    state_machine:
+      pending:
+        transitions:
+          - target: "completed"
+            via: "complete_todo()"
+          - target: "pending"
+            via: "update_todo()"
+          - target: "deleted"
+            via: "delete_todo()"
+      completed:
+        transitions:
+          - target: "pending"
+            via: "update_todo(status='pending')"
+          - target: "deleted"
+            via: "delete_todo()"
+
+    serialization:
+      format: "JSON"
+      example:
+        id: "550e8400-e29b-41d4-a716-446655440000"
+        title: "Buy groceries"
+        description: "Get milk, eggs, cheese"
+        category: "Shopping"
+        priority: "High"
+        status: "pending"
+        due_date: "2025-01-15"
+        created_at: "2025-01-10T09:30:00Z"
+        completed_at: null
+        updated_at: "2025-01-10T09:30:00Z"
+
+  Category:
+    description: "User-defined grouping for todos"
+    fields:
+      name:
+        type: "string"
+        required: true
+        min_length: 1
+        max_length: 50
+        validation: "Non-empty, unique across all categories"
+        format: "Alphanumeric + spaces allowed"
+        example: "Work"
+
+      color:
+        type: "string"
+        required: false
+        format: "Hex color code (#RRGGBB) or color name"
+        default: null
+        example: "#FF5733"
+
+      description:
+        type: "string"
+        required: false
+        min_length: 0
+        max_length: 200
+        default: ""
+        example: "All work-related tasks"
+
+    defaults:
+      auto_created_on_first_run:
+        - "General"
+        - "Work"
+        - "Personal"
+        - "Shopping"
+        - "Health"
+
+    serialization:
+      format: "JSON"
+      example:
+        name: "Work"
+        color: "#0066CC"
+        description: "Work-related tasks"
+
+---
+
+## CLI Endpoints (Commands)
+
+cli_endpoints:
+  todo_add:
+    command: "todo add"
+    syntax: "todo add <title> [--desc <description>] [--cat <category>] [--pri <priority>] [--due <date>]"
+    description: "Add a new todo task"
+
+    parameters:
+      title:
+        position: 1
+        type: "string"
+        required: true
+        constraints:
+          min_length: 1
+          max_length: 500
+        validation: "Non-empty"
+
+      desc:
+        flag: "--desc"
+        type: "string"
+        required: false
+        constraints:
+          max_length: 2000
+
+      cat:
+        flag: "--cat"
+        type: "string"
+        required: false
+        validation: "Must exist in categories"
+        default: "General"
+
+      pri:
+        flag: "--pri"
+        type: "enum"
+        required: false
+        values: ["High", "Medium", "Low"]
+        default: "Medium"
+
+      due:
+        flag: "--due"
+        type: "date"
+        required: false
+        format: "YYYY-MM-DD"
+        validation: "Must be >= today"
+
+    exit_codes:
+      0: "Success"
+      1: "Application error"
+      2: "Argument/syntax error"
+
+    output:
+      format: "Plain text with success indicator"
+      example:
+        command: "todo add \"Buy groceries\" --desc \"Milk, eggs, cheese\" --cat Shopping --pri High --due 2025-01-15"
+        output: |
+          ✓ Todo added with ID: 550e8400-e29b-41d4-a716-446655440000
+
+    error_cases:
+      missing_title:
+        exit_code: 2
+        message: "error: title is required"
+      invalid_priority:
+        exit_code: 1
+        message: "error: priority must be High, Medium, or Low"
+      invalid_date_format:
+        exit_code: 1
+        message: "error: due date must be YYYY-MM-DD"
+      date_in_past:
+        exit_code: 1
+        message: "error: due date cannot be in the past"
+      category_not_found:
+        exit_code: 1
+        message: "error: category 'Unknown' not found"
+
+  todo_list:
+    command: "todo list"
+    syntax: "todo list [--status <status>] [--cat <category>] [--sort <field>]"
+    description: "List all todos with optional filtering and sorting"
+
+    parameters:
+      status:
+        flag: "--status"
+        type: "enum"
+        required: false
+        values: ["all", "pending", "completed"]
+        default: "all"
+
+      cat:
+        flag: "--cat"
+        type: "string"
+        required: false
+        validation: "Must exist if provided"
+
+      sort:
+        flag: "--sort"
+        type: "enum"
+        required: false
+        values: ["due", "priority", "created", "category"]
+        default: "due"
+
+    output:
+      format: "Formatted table"
+      columns:
+        - "ID"
+        - "Status"
+        - "Title"
+        - "Category"
+        - "Priority"
+        - "Due Date"
+      example: |
+        ID                                 Status     Title            Category    Priority   Due Date
+        ─────────────────────────────────  ────────   ────────────────  ──────────  ────────   ──────────
+        550e8400-e29b-41d4-a716-446655440  pending    Buy groceries    Shopping    High       2025-01-15
+        6ba7b810-9dad-11d1-80b4-00c04fd430  completed  Call dentist     Health      Medium     2025-01-10
+
+    error_cases:
+      invalid_status:
+        exit_code: 2
+        message: "error: status must be all, pending, or completed"
+      category_not_found:
+        exit_code: 1
+        message: "error: category 'Unknown' not found"
+      no_todos:
+        exit_code: 0
+        output: "(no todos)"
+
+  todo_view:
+    command: "todo view"
+    syntax: "todo view <id>"
+    description: "View detailed information for a specific todo"
+
+    parameters:
+      id:
+        position: 1
+        type: "UUID"
+        required: true
+        validation: "Valid UUID v4 format"
+
+    output:
+      format: "Key-value pairs"
+      example: |
+        ID:           550e8400-e29b-41d4-a716-446655440000
+        Title:        Buy groceries
+        Description:  Get milk, eggs, cheese from Whole Foods
+        Category:     Shopping
+        Priority:     High
+        Status:       pending
+        Due Date:     2025-01-15 (5 days remaining)
+        Created At:   2025-01-10T09:30:00Z
+        Updated At:   2025-01-10T09:30:00Z
+
+    error_cases:
+      invalid_uuid:
+        exit_code: 2
+        message: "error: invalid UUID format"
+      todo_not_found:
+        exit_code: 1
+        message: "error: todo with ID '...' not found"
+
+  todo_done:
+    command: "todo done"
+    syntax: "todo done <id>"
+    description: "Mark a todo as completed"
+
+    parameters:
+      id:
+        position: 1
+        type: "UUID"
+        required: true
+
+    effect:
+      - "Mark todo status as 'completed'"
+      - "Set completed_at timestamp to current UTC time"
+      - "Update updated_at to current UTC time"
+
+    output:
+      format: "Confirmation message"
+      example: |
+        ✓ Todo completed: Buy groceries
+
+    error_cases:
+      todo_not_found:
+        exit_code: 1
+        message: "error: todo not found"
+      already_completed:
+        exit_code: 1
+        message: "error: todo is already completed"
+
+  todo_delete:
+    command: "todo delete"
+    syntax: "todo delete <id>"
+    description: "Delete a todo permanently"
+
+    parameters:
+      id:
+        position: 1
+        type: "UUID"
+        required: true
+
+    effect:
+      - "Remove todo from storage permanently"
+      - "Cannot be undone (no undo functionality in MVP)"
+
+    output:
+      format: "Confirmation message"
+      example: |
+        ✓ Todo deleted: Buy groceries
+
+    error_cases:
+      todo_not_found:
+        exit_code: 1
+        message: "error: todo not found"
+
+  todo_edit:
+    command: "todo edit"
+    syntax: "todo edit <id> [--title <title>] [--desc <description>] [--cat <category>] [--pri <priority>] [--due <date>]"
+    description: "Edit a todo's fields"
+
+    parameters:
+      id:
+        position: 1
+        type: "UUID"
+        required: true
+
+      title:
+        flag: "--title"
+        type: "string"
+        required: false
+
+      desc:
+        flag: "--desc"
+        type: "string"
+        required: false
+
+      cat:
+        flag: "--cat"
+        type: "string"
+        required: false
+
+      pri:
+        flag: "--pri"
+        type: "enum"
+        required: false
+        values: ["High", "Medium", "Low"]
+
+      due:
+        flag: "--due"
+        type: "date"
+        required: false
+        format: "YYYY-MM-DD or 'none' to clear"
+
+    effect:
+      - "Update specified fields only"
+      - "Preserve created_at"
+      - "Update updated_at to current time"
+      - "Preserve status and completed_at"
+
+    output:
+      format: "Confirmation with changed fields"
+      example: |
+        ✓ Todo updated: Buy groceries
+          Priority: Medium → High
+          Due Date: 2025-01-15 → 2025-01-20
+
+    error_cases:
+      no_fields_provided:
+        exit_code: 2
+        message: "error: at least one field to update required"
+      invalid_field_value:
+        exit_code: 1
+        message: "error: invalid <field> value"
+      todo_not_found:
+        exit_code: 1
+        message: "error: todo not found"
+
+  todo_categories:
+    command: "todo categories"
+    syntax: |
+      todo categories list
+      todo categories add <name> [--color <color>] [--desc <description>]
+      todo categories remove <name>
+    description: "Manage categories"
+
+    subcommands:
+      list:
+        description: "List all categories with counts"
+        output:
+          format: "Table with Name, Color, Description, Count"
+          example: |
+            Name        Color     Description              Count
+            ──────────  ────────  ────────────────────────  ──────
+            General               All tasks                 5
+            Work        #0066CC   Work-related tasks        12
+            Personal    #FF5733   Personal tasks            8
+            Shopping    #00CC00   Shopping list             3
+
+      add:
+        description: "Add a new category"
+        parameters:
+          name:
+            position: 1
+            type: "string"
+            required: true
+            constraints:
+              min_length: 1
+              max_length: 50
+            validation: "Unique"
+
+          color:
+            flag: "--color"
+            type: "string"
+            required: false
+            format: "Hex code (#RRGGBB) or color name"
+
+          desc:
+            flag: "--desc"
+            type: "string"
+            required: false
+            max_length: 200
+
+        output:
+          example: "|
+            ✓ Category added: Finance"
+
+      remove:
+        description: "Remove a category"
+        parameters:
+          name:
+            position: 1
+            type: "string"
+            required: true
+
+        effect:
+          - "Remove category"
+          - "Reassign all todos to 'General'"
+          - "Cannot remove 'General' category"
+
+        output:
+          example: "|
+            ✓ Category removed: Finance (3 todos reassigned to General)"
+
+  todo_config:
+    command: "todo config"
+    syntax: |
+      todo config show
+      todo config set-storage <backend>
+    description: "Manage application configuration"
+
+    subcommands:
+      show:
+        description: "Display current configuration"
+        output:
+          format: "Key-value pairs"
+          example: |
+            Configuration
+            ──────────────────────────────────
+            Storage Backend:  json
+            Data Directory:   /Users/user/.todo-app
+            Default Priority: Medium
+            Default Category: General
+            UI Theme:         auto
+
+      set_storage:
+        description: "Switch storage backend"
+        parameters:
+          backend:
+            position: 1
+            type: "enum"
+            required: true
+            values: ["json", "sqlite"]
+
+        effect:
+          - "Migrate all data to new backend"
+          - "Save config"
+
+        output:
+          example: |
+            Migrating data from JSON to SQLite...
+            ✓ Migration complete (25 todos migrated)
+            ✓ Config updated: storage backend is now sqlite
+
+  todo_help:
+    command: "todo help"
+    syntax: "todo help [command]"
+    description: "Display help information"
+
+    parameters:
+      command:
+        position: 1
+        type: "string"
+        required: false
+
+    output:
+      format: "Help text"
+      example: |
+        Usage: todo help [command]
+
+        Display help for a specific command or all commands.
+
+        Examples:
+          todo help          # Show all commands
+          todo help add      # Show help for add command
+
+  todo_version:
+    command: "todo version"
+    syntax: "todo version"
+    description: "Display application version"
+
+    output:
+      format: "Version number"
+      example: "TODO App version 0.1.0"
+
+---
+
+## Interactive Mode (REPL)
+
+interactive_mode:
+  invocation:
+    command_line:
+      interactive: "python -m todo"
+      command_mode: "python -m todo add"
+
+  first_run:
+    - "Display configuration wizard"
+    - "Ask user to choose storage backend (JSON or SQLite)"
+    - "Create configuration file"
+    - "Initialize storage"
+
+  main_menu:
+    display: |
+      ╔════════════════════════════════════╗
+      ║        TODO App - Main Menu        ║
+      ╠════════════════════════════════════╣
+      ║  1. View All Todos                 ║
+      ║  2. Add New Todo                   ║
+      ║  3. Complete Todo                  ║
+      ║  4. Edit Todo                      ║
+      ║  5. Delete Todo                    ║
+      ║  6. View by Category               ║
+      ║  7. View Overdue Todos             ║
+      ║  8. Manage Categories              ║
+      ║  9. Settings                       ║
+      ║  10. Exit                          ║
+      ╚════════════════════════════════════╝
+
+    input: "Select option (1-10):"
+
+  menu_flows:
+    option_1_view_todos:
+      - "Prompt: Show todos with status filter? (All/Pending/Completed) [All]:"
+      - "Display formatted table"
+      - "Prompt: Select todo ID to view details (or press Enter to skip):"
+      - "Show selected todo details"
+
+    option_2_add_todo:
+      - "Prompt: Todo title (required): Buy groceries"
+      - "Prompt: Description (optional, press Enter to skip): Get milk and eggs"
+      - "Prompt: Category (show list with option to add new) [General]: Shopping"
+      - "Prompt: Priority (1=High, 2=Medium, 3=Low) [2]: 1"
+      - "Prompt: Due date (YYYY-MM-DD, optional, press Enter to skip): 2025-01-20"
+      - "Confirmation: ✓ Todo added with ID: 550e8400-..."
+
+    option_3_complete_todo:
+      - "Display: Pending todos only"
+      - "Prompt: Select todo ID to complete (or Enter to skip): 550e8400-..."
+      - "Confirmation: ✓ Todo completed: Buy groceries"
+
+    option_4_edit_todo:
+      - "Display: All todos with numbers"
+      - "Prompt: Select todo ID to edit (or Enter to skip): 550e8400-..."
+      - "Show: [1] Title  [2] Description  [3] Category  [4] Priority  [5] Due Date"
+      - "Prompt: Which field to edit? [1-5]: 1"
+      - "Prompt: New title: Updated title"
+      - "Confirmation: ✓ Todo updated"
+
+    option_5_delete_todo:
+      - "Display: All todos"
+      - "Prompt: Select todo ID to delete (or Enter to skip): 550e8400-..."
+      - "Prompt: Confirm deletion? (Y/n) [n]: Y"
+      - "Confirmation: ✓ Todo deleted"
+
+    option_6_view_by_category:
+      - "Display: List of categories with counts"
+      - "Prompt: Select category (or press Enter to skip): Work"
+      - "Display: Todos in that category as table"
+
+    option_7_view_overdue:
+      - "Display: All todos with due_date < today and status=pending"
+      - "Format: Table with emphasis on due dates (colored red for overdue)"
+
+    option_8_manage_categories:
+      submenu: |
+        [1] List Categories
+        [2] Add Category
+        [3] Remove Category
+        [0] Back to Main Menu
+
+    option_9_settings:
+      submenu: |
+        [1] View Configuration
+        [2] Switch Storage Backend
+        [3] View Statistics
+        [0] Back to Main Menu
+
+    option_10_exit:
+      - "Confirmation: Exiting TODO App"
+      - "Exit cleanly with code 0"
+
+---
+
+## Internal Functions (Business Logic)
+
+internal_functions:
+  TodoService:
+    description: "Core service for todo operations"
+    constructor:
+      signature: "TodoService(storage: StorageBackend)"
+      parameters:
+        storage:
+          type: "StorageBackend"
+          description: "Storage backend instance"
+
+    methods:
+      add_todo:
+        signature: |
+          def add_todo(
+            title: str,
+            description: str = "",
+            category: str = "General",
+            priority: str = "Medium",
+            due_date: Optional[str] = None
+          ) -> Todo
+
+        parameters:
+          title:
+            type: "string"
+            constraints:
+              min_length: 1
+              max_length: 500
+            required: true
+
+          description:
+            type: "string"
+            constraints:
+              max_length: 2000
+            default: ""
+
+          category:
+            type: "string"
+            validation: "Must exist"
+            default: "General"
+
+          priority:
+            type: "enum"
+            values: ["High", "Medium", "Low"]
+            default: "Medium"
+
+          due_date:
+            type: "date"
+            format: "YYYY-MM-DD"
+            validation: ">= today"
+            default: null
+
+        process:
+          - "Validate all inputs"
+          - "Generate UUID v4 for id"
+          - "Set created_at = current UTC time"
+          - "Set updated_at = current UTC time"
+          - "Set status = 'pending'"
+          - "Set completed_at = null"
+          - "Create Todo object"
+          - "Save to storage"
+          - "Return created Todo"
+
+        returns:
+          type: "Todo"
+
+        raises:
+          - "ValidationError: if any input invalid"
+          - "StorageError: if save fails"
+
+        example: |
+          service = TodoService(storage)
+          todo = service.add_todo(
+            title="Buy groceries",
+            description="Milk, eggs, cheese",
+            category="Shopping",
+            priority="High",
+            due_date="2025-01-15"
+          )
+
+      list_todos:
+        signature: "def list_todos() -> List[Todo]"
+
+        process:
+          - "Load all todos from storage"
+          - "Return in creation order (created_at ascending)"
+
+        returns:
+          type: "List[Todo]"
+          description: "Empty list if none exist"
+
+        raises:
+          - "StorageError: if load fails"
+
+      list_todos_filtered:
+        signature: |
+          def list_todos_filtered(
+            status: Optional[str] = None,
+            category: Optional[str] = None,
+            priority: Optional[str] = None,
+            overdue_only: bool = False,
+            sort_by: Optional[str] = None
+          ) -> List[Todo]
+
+        parameters:
+          status:
+            type: "enum"
+            values: ["pending", "completed", null]
+            default: null
+
+          category:
+            type: "string"
+            default: null
+
+          priority:
+            type: "enum"
+            values: ["High", "Medium", "Low", null]
+            default: null
+
+          overdue_only:
+            type: "boolean"
+            default: false
+            description: "If True, return only todos with due_date < today and status=pending"
+
+          sort_by:
+            type: "enum"
+            values: ["due", "priority", "created", "category", null]
+            default: null
+
+        process:
+          - "Load all todos"
+          - "Apply filters in sequence"
+          - "Apply sort order"
+          - "Return filtered/sorted list"
+
+        returns:
+          type: "List[Todo]"
+
+        example: |
+          pending = service.list_todos_filtered(status="pending", sort_by="due")
+          overdue = service.list_todos_filtered(overdue_only=True)
+
+      get_todo:
+        signature: "def get_todo(id: str) -> Todo"
+
+        parameters:
+          id:
+            type: "UUID string"
+
+        process:
+          - "Load all todos"
+          - "Find by id"
+          - "Return if found"
+
+        returns:
+          type: "Todo"
+
+        raises:
+          - "NotFoundError: if todo not found"
+          - "ValidationError: if id not valid UUID"
+
+      update_todo:
+        signature: |
+          def update_todo(id: str, **kwargs) -> Todo
+
+        parameters:
+          id:
+            type: "UUID string"
+            required: true
+          kwargs:
+            type: "dict"
+            valid_keys:
+              - "title"
+              - "description"
+              - "category"
+              - "priority"
+              - "due_date"
+            description: "At least one required"
+
+        process:
+          - "Get existing todo"
+          - "Validate new values"
+          - "Update fields"
+          - "Preserve created_at"
+          - "Set updated_at = current UTC time"
+          - "Preserve status and completed_at"
+          - "Save"
+          - "Return updated Todo"
+
+        returns:
+          type: "Todo"
+
+        raises:
+          - "NotFoundError: if todo not found"
+          - "ValidationError: if new values invalid"
+
+      complete_todo:
+        signature: "def complete_todo(id: str) -> Todo"
+
+        parameters:
+          id:
+            type: "UUID string"
+
+        process:
+          - "Get todo"
+          - "Verify status is 'pending'"
+          - "Set status = 'completed'"
+          - "Set completed_at = current UTC time"
+          - "Set updated_at = current UTC time"
+          - "Save"
+          - "Return updated Todo"
+
+        returns:
+          type: "Todo"
+
+        raises:
+          - "NotFoundError: if todo not found"
+          - "ValidationError: if todo already completed"
+
+      delete_todo:
+        signature: "def delete_todo(id: str) -> None"
+
+        parameters:
+          id:
+            type: "UUID string"
+
+        process:
+          - "Get todo (verify exists)"
+          - "Remove from storage"
+          - "Return None"
+
+        raises:
+          - "NotFoundError: if todo not found"
+
+  CategoryService:
+    description: "Service for category operations"
+
+    methods:
+      list_categories:
+        signature: "def list_categories() -> List[Category]"
+        returns:
+          type: "List[Category]"
+
+      add_category:
+        signature: |
+          def add_category(
+            name: str,
+            color: Optional[str] = None,
+            description: str = ""
+          ) -> Category
+
+        validation:
+          name: "1-50 chars, non-empty, unique"
+          color: "Valid hex code or color name (optional)"
+          description: "0-200 chars"
+
+        raises:
+          - "ValidationError: if name not unique or invalid"
+
+      remove_category:
+        signature: "def remove_category(name: str) -> None"
+
+        process:
+          - "Verify category exists"
+          - "Verify not 'General' (cannot remove)"
+          - "Find all todos with this category"
+          - "Update their category to 'General'"
+          - "Delete category"
+          - "Save"
+
+        raises:
+          - "NotFoundError: if category not found"
+          - "ValidationError: if attempting to remove 'General'"
+
+  FilterManager:
+    description: "Static utility class for filtering and sorting"
+
+    methods:
+      filter_by_status:
+        signature: |
+          @staticmethod
+          def filter_by_status(todos: List[Todo], status: str) -> List[Todo]
+
+        parameters:
+          status:
+            type: "enum"
+            values: ["pending", "completed", "all"]
+
+        returns:
+          type: "List[Todo]"
+
+      sort_by_due_date:
+        signature: |
+          @staticmethod
+          def sort_by_due_date(todos: List[Todo]) -> List[Todo]
+
+        order: "Todos with no due date appear last; others ascending by date"
+
+        example: |
+          Input:  [due: 2025-01-20, due: null, due: 2025-01-10]
+          Output: [due: 2025-01-10, due: 2025-01-20, due: null]
+
+      sort_by_priority:
+        signature: |
+          @staticmethod
+          def sort_by_priority(todos: List[Todo], reverse: bool = True) -> List[Todo]
+
+        order: "High > Medium > Low (default descending)"
+
+  Validator:
+    description: "Static utility class for input validation"
+
+    methods:
+      validate_title:
+        signature: |
+          @staticmethod
+          def validate_title(title: str) -> None
+
+        validation:
+          - "Non-empty"
+          - "Max 500 characters"
+          - "Strip leading/trailing whitespace"
+
+        raises:
+          - "ValidationError: with message if invalid"
+
+      validate_priority:
+        signature: |
+          @staticmethod
+          def validate_priority(priority: str) -> None
+
+        validation: "Must be exactly 'High', 'Medium', or 'Low'"
+
+        raises:
+          - "ValidationError: if invalid"
+
+      validate_due_date:
+        signature: |
+          @staticmethod
+          def validate_due_date(due_date: str) -> None
+
+        validation:
+          - "Format: YYYY-MM-DD"
+          - "Date must be >= today (no past dates)"
+
+        raises:
+          - "ValidationError: if invalid or in past"
+
+---
+
+## Storage Interface
+
+storage_interface:
+  StorageBackend:
+    description: "Abstract base class for storage implementations"
+
+    methods:
+      initialize:
+        signature: "def initialize() -> None"
+        description: "Initialize storage (create directories/tables)"
+
+      load_todos:
+        signature: "def load_todos() -> List[Todo]"
+        description: "Load all todos from storage"
+
+      save_todos:
+        signature: "def save_todos(todos: List[Todo]) -> None"
+        description: "Save all todos to storage (full overwrite)"
+
+      load_categories:
+        signature: "def load_categories() -> List[Category]"
+        description: "Load all categories from storage"
+
+      save_categories:
+        signature: "def save_categories(categories: List[Category]) -> None"
+        description: "Save all categories to storage"
+
+  JSONStorage:
+    description: "JSON file-based storage implementation"
+
+    location: "~/.todo-app/"
+
+    files:
+      config:
+        name: "config.json"
+        description: "App configuration"
+      todos:
+        name: "todos.json"
+        description: "All todos (array)"
+      categories:
+        name: "categories.json"
+        description: "All categories (array)"
+
+    format: "Pretty-printed JSON"
+
+    atomic_writes: "Write to temp file, rename to prevent corruption"
+
+  SQLiteStorage:
+    description: "SQLite database storage implementation"
+
+    location: "~/.todo-app/todo.db"
+
+    schema:
+      todos_table:
+        name: "todos"
+        columns:
+          - "id TEXT PRIMARY KEY"
+          - "title TEXT NOT NULL"
+          - "description TEXT"
+          - "category TEXT NOT NULL DEFAULT 'General'"
+          - "priority TEXT NOT NULL DEFAULT 'Medium'"
+          - "status TEXT NOT NULL DEFAULT 'pending'"
+          - "due_date TEXT"
+          - "created_at TEXT NOT NULL"
+          - "completed_at TEXT"
+          - "updated_at TEXT NOT NULL"
+        indices:
+          - "CREATE INDEX idx_status ON todos(status);"
+          - "CREATE INDEX idx_category ON todos(category);"
+          - "CREATE INDEX idx_priority ON todos(priority);"
+          - "CREATE INDEX idx_due_date ON todos(due_date);"
+
+      categories_table:
+        name: "categories"
+        columns:
+          - "name TEXT PRIMARY KEY"
+          - "color TEXT"
+          - "description TEXT"
+
+---
+
+## Error Handling
+
+error_handling:
+  exception_hierarchy:
+    TodoAppException:
+      description: "Base exception class"
+      subclasses:
+        - "ValidationError"
+        - "NotFoundError"
+        - "StorageError"
+        - "ConfigurationError"
+
+    ValidationError:
+      description: "Invalid input (title, priority, date format, etc.)"
+      use_case: "Input validation failures"
+
+    NotFoundError:
+      description: "Resource doesn't exist (todo, category)"
+      use_case: "Resource lookup failures"
+
+    StorageError:
+      description: "Persistence operation failed"
+      use_case: "Storage read/write failures"
+
+    ConfigurationError:
+      description: "Setup or configuration issue"
+      use_case: "Configuration problems"
+
+  exit_codes:
+    0:
+      description: "Success"
+    1:
+      description: "Application error (business logic)"
+    2:
+      description: "Argument/syntax error"
+
+  message_format: "error: <specific description>"
+
+  error_messages:
+    missing_title:
+      code: 2
+      message: "error: title is required"
+
+    invalid_priority:
+      code: 1
+      message: "error: priority must be High, Medium, or Low"
+
+    invalid_date:
+      code: 1
+      message: "error: due date must be YYYY-MM-DD"
+
+    date_in_past:
+      code: 1
+      message: "error: due date cannot be in the past"
+
+    category_not_found:
+      code: 1
+      message: "error: category 'Unknown' not found"
+
+    todo_not_found:
+      code: 1
+      message: "error: todo with ID '...' not found"
+
+---
+
+## Performance Requirements (SLO)
+
+performance:
+  operation_targets:
+    add_todo: "< 100ms"
+    list_todos_100_items: "< 100ms"
+    list_with_filter_sort: "< 100ms"
+    complete_todo: "< 100ms"
+    delete_todo: "< 100ms"
+    startup_time: "< 100ms"
+    total_operation_time: "< 2 seconds"
+
+  scalability:
+    json_backend:
+      reasonable_limit: 1000
+      notes: "Up to 1000 todos with consistent performance"
+
+    sqlite_backend:
+      reasonable_limit: 10000
+      notes: "10,000+ todos with similar performance due to indices"
+
+---
+
+## Configuration
+
+configuration:
+  config_file:
+    location: "~/.todo-app/config.json"
+
+    structure:
+      version:
+        type: "string"
+        example: "1.0"
+
+      storage_backend:
+        type: "enum"
+        values: ["json", "sqlite"]
+        example: "json"
+
+      data_dir:
+        type: "string"
+        example: "~/.todo-app"
+
+      default_priority:
+        type: "enum"
+        values: ["High", "Medium", "Low"]
+        example: "Medium"
+
+      default_category:
+        type: "string"
+        example: "General"
+
+      ui_theme:
+        type: "enum"
+        values: ["auto", "light", "dark"]
+        example: "auto"
+
+  first_run_wizard:
+    steps:
+      - "Check if config exists"
+      - "If not: Show wizard"
+      - "Wizard:"
+      - "  - Greet user"
+      - "  - Ask for storage backend (JSON or SQLite)"
+      - "  - Create config file"
+      - "  - Initialize storage"
+      - "  - Create default categories"
+
+---
+
+## Input Validation Matrix
+
+validation_matrix:
+  title:
+    type: "string"
+    required: true
+    min_length: 1
+    max_length: 500
+    format: "UTF-8"
+    special_rules: "No leading/trailing spaces"
+
+  description:
+    type: "string"
+    required: false
+    min_length: 0
+    max_length: 2000
+    format: "UTF-8"
+    special_rules: "None"
+
+  category:
+    type: "string"
+    required: false
+    min_length: 1
+    max_length: 50
+    format: "UTF-8"
+    special_rules: "Must exist"
+
+  priority:
+    type: "enum"
+    required: false
+    values: ["High", "Medium", "Low"]
+    special_rules: "Case-sensitive"
+
+  status:
+    type: "enum"
+    required: false
+    values: ["pending", "completed"]
+    special_rules: "Read-only (set via operations)"
+
+  due_date:
+    type: "date"
+    required: false
+    format: "YYYY-MM-DD"
+    special_rules: "Must be >= today"
+
+  id:
+    type: "UUID"
+    required: false
+    format: "UUID v4"
+    special_rules: "Auto-generated"
+
+---
+
+## Example Workflows
+
+workflows:
+  add_and_complete_todo:
+    title: "Add and Complete Todo (Command Mode)"
+    steps:
+      - command: "todo add \"Buy groceries\" --cat Shopping --pri High --due 2025-01-15"
+        output: "✓ Todo added with ID: 550e8400-e29b-41d4-a716-446655440000"
+
+      - command: "todo list --status pending"
+        output: |
+          ID                                 Status     Title            Category    Priority   Due Date
+          ──────────────────────────────────  ────────   ──────────────── ──────────  ────────   ──────────
+          550e8400-e29b-41d4-a716-446655440  pending    Buy groceries    Shopping    High       2025-01-15
+
+      - command: "todo done 550e8400-e29b-41d4-a716-446655440000"
+        output: "✓ Todo completed: Buy groceries"
+
+      - command: "todo list --status completed"
+        output: |
+          ID                                 Status     Title            Category    Priority   Due Date
+          ──────────────────────────────────  ────────   ──────────────── ──────────  ────────   ──────────
+          550e8400-e29b-41d4-a716-446655440  completed  Buy groceries    Shopping    High       2025-01-15
+
+  interactive_mode_flow:
+    title: "Interactive Mode Full Flow"
+    steps:
+      - command: "python -m todo"
+      - output: |
+          ╔════════════════════════════════════╗
+          ║        TODO App - Main Menu        ║
+          ╠════════════════════════════════════╣
+          ║  1. View All Todos                 ║
+          ║  2. Add New Todo                   ║
+          │ ... etc ...
+          ╚════════════════════════════════════╝
+
+      - prompt: "Select option (1-10): 2"
+      - prompts:
+          - "Todo title (required): Buy milk"
+          - "Description (optional, press Enter to skip): Need 1 gallon"
+          - "Category [General]: Shopping"
+          - "Priority (1=High, 2=Medium, 3=Low) [2]: 3"
+          - "Due date (YYYY-MM-DD, optional, press Enter to skip): 2025-01-12"
+      - output: "✓ Todo added with ID: 6ba7b810-9dad-11d1-80b4-00c04fd430"
+      - prompt: "Select option (1-10): 1"
+      - output: "... displays todos ..."
+      - prompt: "Select option (1-10): 10"
+      - output: "Exiting TODO App"
+
+  storage_migration:
+    title: "Storage Migration (JSON to SQLite)"
+    steps:
+      - command: "todo config show"
+        output: "Storage Backend:  json"
+
+      - command: "todo config set-storage sqlite"
+        output: |
+          Migrating data from JSON to SQLite...
+            → Loading 25 todos from JSON
+            → Creating SQLite database
+            → Inserting todos
+            → Migrating categories
+            → Verifying integrity
+          ✓ Migration complete (25 todos migrated)
+          ✓ Config updated: storage backend is now sqlite
+
+      - command: "todo config show"
+        output: "Storage Backend:  sqlite"
+
+---
+
+## Acceptance Criteria
+
+acceptance_criteria:
+  functional:
+    - "Add, list, view, complete, delete, edit todos"
+    - "Filter by status, category, priority"
+    - "Sort by due date, priority, created date, category"
+    - "Manage categories (add, list, remove)"
+    - "Both command and interactive modes functional"
+    - "Both JSON and SQLite backends working"
+    - "Configuration wizard on first run"
+    - "Help system for all commands"
+    - "Overdue todo detection and display"
+    - "Default categories auto-created"
+    - "Category reassignment on removal"
+
+  non_functional:
+    - "All operations complete in < 2 seconds"
+    - "Cross-platform (Windows, macOS, Linux)"
+    - "85%+ test coverage"
+    - "Clean, consistent CLI output"
+    - "Helpful error messages"
+    - "Proper exit codes"
+
+  data_integrity:
+    - "No data loss during operations"
+    - "Atomic writes prevent corruption"
+    - "Storage migration preserves all data"
+    - "Timestamps accurate (UTC)"
+    - "UUID collision impossible"
+
+---
+
+## Future Enhancements
+
+future_enhancements:
+  - "Undo/redo functionality"
+  - "Bulk operations"
+  - "Import/export (CSV)"
+  - "Search/fuzzy find"
+  - "Statistics dashboard"
+  - "Recurring todos"
+  - "Tags in addition to categories"
+  - "Custom color themes"
+  - "Shell completion (bash/zsh)"
+  - "Database backups"
+  - "Sync with cloud services"
+  - "Time tracking"

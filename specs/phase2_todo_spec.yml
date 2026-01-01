@@ -1,0 +1,12 @@
+api: Todo API
+endpoints:
+  - GET /tasks
+  - POST /tasks
+  - PUT /tasks/{id}
+  - DELETE /tasks/{id}
+  - PATCH /tasks/{id}/toggle
+schemas:
+  Task:
+    id: int
+    title: string
+    completed: boolean

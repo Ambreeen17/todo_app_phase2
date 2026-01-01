@@ -1,0 +1,399 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Todo API Service",
+    "description": "RESTful API for Todo management with in-memory storage",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Health check endpoint",
+        "description": "Returns a simple health check response to verify the API is running",
+        "operationId": "health_check__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "List all tasks",
+        "description": "Retrieve all tasks with their IDs, titles, and completion status",
+        "operationId": "list_tasks_tasks_get",
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved all tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Add a new task",
+        "description": "Create a new task with a non-empty title. The task will be assigned a unique ID and completion status defaults to False.",
+        "operationId": "create_task_tasks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Task created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateTaskResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error (empty or whitespace-only title)"
+          }
+        }
+      }
+    },
+    "/tasks/{task_id}": {
+      "put": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Update task title",
+        "description": "Update the title of an existing task. The task ID remains unchanged.",
+        "operationId": "update_task_title_tasks__task_id__put",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTaskRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Task title updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found"
+          },
+          "422": {
+            "description": "Validation error (empty or whitespace-only title)"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Delete a task",
+        "description": "Remove a task from the task list",
+        "operationId": "delete_task_tasks__task_id__delete",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Task deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{task_id}/toggle": {
+      "patch": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Toggle task completion",
+        "description": "Switch the completion status of a task between True and False",
+        "operationId": "toggle_task_completion_tasks__task_id__toggle_patch",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Task completion status toggled successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToggleTaskResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateTaskRequest": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Title for the new task (must not be empty or whitespace-only)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "CreateTaskRequest",
+        "description": "Request model for creating a new task.\n\nAttributes:\n    title: Title for the new task (must not be empty or whitespace-only)"
+      },
+      "CreateTaskResponse": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "Indicates if task was created successfully",
+            "default": true
+          },
+          "task_id": {
+            "type": "integer",
+            "title": "Task Id",
+            "description": "The assigned unique identifier for the new task"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id"
+        ],
+        "title": "CreateTaskResponse",
+        "description": "Response model for successful task creation.\n\nAttributes:\n    success: Always true when task is created successfully\n    task_id: The assigned unique identifier for the new task"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "SuccessResponse": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "description": "Indicates if operation completed successfully",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "SuccessResponse",
+        "description": "Response model for successful operations without additional data.\n\nUsed for PUT (update) and DELETE operations.\n\nAttributes:\n    success: Always true when operation completes successfully"
+      },
+      "Task": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "description": "Unique identifier for the task"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Task title (trimmed of leading/trailing whitespace)"
+          },
+          "completed": {
+            "type": "boolean",
+            "title": "Completed",
+            "description": "Indicates if the task is completed",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "Task",
+        "description": "Represents a single todo item.\n\nAttributes:\n    id: Unique identifier for the task (auto-assigned by system)\n    title: User-provided task description (trimmed of whitespace)\n    completed: Indicates if the task is done (defaults to False)"
+      },
+      "TaskListResponse": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "type": "array",
+            "title": "Tasks",
+            "description": "Array of all tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tasks"
+        ],
+        "title": "TaskListResponse",
+        "description": "Response model for listing all tasks.\n\nAttributes:\n    tasks: Array of all tasks in the system"
+      },
+      "ToggleTaskResponse": {
+        "properties": {
+          "completed": {
+            "type": "boolean",
+            "title": "Completed",
+            "description": "New completion status after toggle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "completed"
+        ],
+        "title": "ToggleTaskResponse",
+        "description": "Response model for toggling task completion.\n\nAttributes:\n    completed: New completion status after toggle"
+      },
+      "UpdateTaskRequest": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "New title for the task (must not be empty or whitespace-only)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "UpdateTaskRequest",
+        "description": "Request model for updating an existing task's title.\n\nAttributes:\n    title: New title for the task (must not be empty or whitespace-only)"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

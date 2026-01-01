@@ -1,0 +1,314 @@
+{
+  "summary": {
+    "total": 27,
+    "passed": 27,
+    "failed": 0,
+    "skipped": 0,
+    "duration_seconds": 4.81
+  },
+  "coverage": {
+    "percent": 97,
+    "covered_lines": 85,
+    "total_lines": 87,
+    "file_coverage": {
+      "src/main.py": 97
+    }
+  },
+  "results": [
+    {
+      "test_name": "TestCreateTask::test_create_task_success",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "POST /tasks",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestCreateTask::test_create_task_with_whitespace_title",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "POST /tasks",
+      "category": "validation_error"
+    },
+    {
+      "test_name": "TestCreateTask::test_create_task_with_empty_title",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "POST /tasks",
+      "category": "validation_error"
+    },
+    {
+      "test_name": "TestCreateTask::test_create_task_assigns_unique_ids",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "POST /tasks",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestCreateTask::test_create_task_trims_whitespace",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "POST /tasks",
+      "category": "data_processing"
+    },
+    {
+      "test_name": "TestCreateTask::test_create_task_defaults_completed_to_false",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "POST /tasks",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestListTasks::test_list_empty_tasks",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "GET /tasks",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestListTasks::test_list_multiple_tasks",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "GET /tasks",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestListTasks::test_list_tasks_preserves_order",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "GET /tasks",
+      "category": "data_integrity"
+    },
+    {
+      "test_name": "TestUpdateTaskTitle::test_update_task_title_success",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "PUT /tasks/{id}",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestUpdateTaskTitle::test_update_task_with_empty_title",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "PUT /tasks/{id}",
+      "category": "validation_error"
+    },
+    {
+      "test_name": "TestUpdateTaskTitle::test_update_task_with_whitespace_title",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "PUT /tasks/{id}",
+      "category": "validation_error"
+    },
+    {
+      "test_name": "TestUpdateTaskTitle::test_update_nonexistent_task",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "PUT /tasks/{id}",
+      "category": "error_case"
+    },
+    {
+      "test_name": "TestUpdateTaskTitle::test_update_one_task_does_not_affect_others",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "PUT /tasks/{id}",
+      "category": "data_integrity"
+    },
+    {
+      "test_name": "TestToggleTaskCompletion::test_toggle_task_from_false_to_true",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "PATCH /tasks/{id}/toggle",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestToggleTaskCompletion::test_toggle_task_from_true_to_false",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "PATCH /tasks/{id}/toggle",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestToggleTaskCompletion::test_toggle_nonexistent_task",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "PATCH /tasks/{id}/toggle",
+      "category": "error_case"
+    },
+    {
+      "test_name": "TestToggleTaskCompletion::test_toggle_one_task_does_not_affect_others",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "PATCH /tasks/{id}/toggle",
+      "category": "data_integrity"
+    },
+    {
+      "test_name": "TestToggleTaskCompletion::test_toggle_multiple_times",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "PATCH /tasks/{id}/toggle",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestDeleteTask::test_delete_task_success",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "DELETE /tasks/{id}",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestDeleteTask::test_delete_nonexistent_task",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "DELETE /tasks/{id}",
+      "category": "error_case"
+    },
+    {
+      "test_name": "TestDeleteTask::test_delete_middle_task",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "DELETE /tasks/{id}",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestDeleteTask::test_delete_all_tasks_one_by_one",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "DELETE /tasks/{id}",
+      "category": "happy_path"
+    },
+    {
+      "test_name": "TestDeleteTask::test_deleted_task_cannot_be_accessed",
+      "status": "passed",
+      "duration_seconds": 0.002,
+      "endpoint": "DELETE /tasks/{id}",
+      "category": "data_integrity"
+    },
+    {
+      "test_name": "TestIntegration::test_full_task_lifecycle",
+      "status": "passed",
+      "duration_seconds": 0.002,
+      "endpoint": "Multiple",
+      "category": "integration"
+    },
+    {
+      "test_name": "TestIntegration::test_multiple_tasks_with_various_operations",
+      "status": "passed",
+      "duration_seconds": 0.002,
+      "endpoint": "Multiple",
+      "category": "integration"
+    },
+    {
+      "test_name": "TestHealthCheck::test_health_check",
+      "status": "passed",
+      "duration_seconds": 0.001,
+      "endpoint": "GET /",
+      "category": "health_check"
+    }
+  ],
+  "endpoint_coverage": {
+    "POST /tasks": {
+      "tests": 6,
+      "passed": 6,
+      "categories_covered": [
+        "success",
+        "validation_error",
+        "data_processing",
+        "business_logic"
+      ]
+    },
+    "GET /tasks": {
+      "tests": 3,
+      "passed": 3,
+      "categories_covered": [
+        "empty_list",
+        "multiple_tasks",
+        "order_preservation",
+        "data_structure"
+      ]
+    },
+    "PUT /tasks/{id}": {
+      "tests": 5,
+      "passed": 5,
+      "categories_covered": [
+        "success",
+        "validation_error",
+        "not_found",
+        "data_integrity"
+      ]
+    },
+    "PATCH /tasks/{id}/toggle": {
+      "tests": 5,
+      "passed": 5,
+      "categories_covered": [
+        "toggle_states",
+        "not_found",
+        "data_integrity"
+      ]
+    },
+    "DELETE /tasks/{id}": {
+      "tests": 5,
+      "passed": 5,
+      "categories_covered": [
+        "success",
+        "not_found",
+        "multiple_operations",
+        "data_integrity"
+      ]
+    },
+    "GET /": {
+      "tests": 1,
+      "passed": 1,
+      "categories_covered": [
+        "health_check"
+      ]
+    },
+    "Integration": {
+      "tests": 2,
+      "passed": 2,
+      "categories_covered": [
+        "full_lifecycle",
+        "complex_workflows"
+      ]
+    }
+  },
+  "test_quality_metrics": {
+    "test_isolation": "excellent",
+    "assertion_specificity": "high",
+    "test_organization": "clear",
+    "documentation_quality": "high",
+    "fixture_usage": "appropriate",
+    "helper_functions": "well_implemented"
+  },
+  "requirements_coverage": {
+    "FR-001": "covered",
+    "FR-002": "covered",
+    "FR-003": "covered",
+    "FR-004": "covered",
+    "FR-005": "covered",
+    "FR-006": "covered",
+    "FR-007": "covered",
+    "FR-008": "covered",
+    "FR-009": "covered",
+    "FR-010": "covered",
+    "FR-011": "covered",
+    "FR-012": "covered",
+    "FR-014": "covered",
+    "FR-015": "covered"
+  },
+  "user_stories_coverage": {
+    "User Story 1 - Create and List Tasks": "fully_covered",
+    "User Story 2 - Update Task Title": "fully_covered",
+    "User Story 3 - Toggle Task Completion": "fully_covered",
+    "User Story 4 - Delete Tasks": "fully_covered"
+  },
+  "recommendations": [
+    "All tests passing with 97% code coverage on main.py",
+    "Test suite is comprehensive and production-ready",
+    "Consider adding performance tests for large task lists (1000+ tasks) to validate SC-002",
+    "Consider adding concurrency tests to validate edge case for concurrent updates",
+    "Consider adding test for maximum integer value edge case if relevant to use case",
+    "Tests are well-organized, maintainable, and follow pytest best practices",
+    "Integration tests provide good coverage of complete user workflows",
+    "Test isolation is excellent with autouse fixture for storage reset"
+  ]
+}

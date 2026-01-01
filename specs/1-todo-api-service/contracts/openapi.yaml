@@ -1,0 +1,234 @@
+openapi: 3.0.0
+info:
+  title: Todo API Service
+  description: RESTful API for Todo management with in-memory storage
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+
+paths:
+  /tasks:
+    get:
+      summary: List all tasks
+      description: Retrieve all tasks with their IDs, titles, and completion status
+      operationId: listTasks
+      responses:
+        '200':
+          description: Successfully retrieved all tasks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskListResponse'
+
+    post:
+      summary: Add a new task
+      description: Create a new task with a non-empty title
+      operationId: createTask
+      requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '201':
+          description: Task created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateTaskResponse'
+        '422':
+          description: Validation error (empty or whitespace-only title)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /tasks/{id}:
+    put:
+      summary: Update task title
+      description: Update the title of an existing task
+      operationId: updateTaskTitle
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique identifier of the task to update
+          schema:
+            type: integer
+      requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateTaskRequest'
+      responses:
+        '200':
+          description: Task title updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error (empty or whitespace-only title)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Delete a task
+      description: Remove a task from the task list
+      operationId: deleteTask
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique identifier of the task to delete
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Task deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /tasks/{id}/toggle:
+    patch:
+      summary: Toggle task completion
+      description: Switch the completion status of a task between true and false
+      operationId: toggleTaskCompletion
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique identifier of the task to toggle
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Task completion status toggled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToggleTaskResponse'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    Task:
+      type: object
+      required:
+        - id
+        - title
+        - completed
+      properties:
+        id:
+          type: integer
+          description: Unique identifier for the task
+          example: 1
+        title:
+          type: string
+          description: Task title (trimmed of leading/trailing whitespace)
+          example: "Buy groceries"
+        completed:
+          type: boolean
+          description: Indicates if the task is completed
+          example: false
+
+    TaskListResponse:
+      type: object
+      required:
+        - tasks
+      properties:
+        tasks:
+          type: array
+          description: Array of all tasks
+          items:
+            $ref: '#/components/schemas/Task'
+
+    CreateTaskRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          description: Title for the new task (must not be empty or whitespace-only)
+          example: "Buy groceries"
+
+    CreateTaskResponse:
+      type: object
+      required:
+        - success
+        - task_id
+      properties:
+        success:
+          type: boolean
+          description: Indicates if task was created successfully
+          example: true
+        task_id:
+          type: integer
+          description: The assigned unique identifier for the new task
+          example: 1
+
+    UpdateTaskRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          description: New title for the task (must not be empty or whitespace-only)
+          example: "Buy groceries and milk"
+
+    SuccessResponse:
+      type: object
+      required:
+        - success
+      properties:
+        success:
+          type: boolean
+          description: Indicates if operation completed successfully
+          example: true
+
+    ToggleTaskResponse:
+      type: object
+      required:
+        - completed
+      properties:
+        completed:
+          type: boolean
+          description: New completion status after toggle
+          example: true
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Descriptive error message
+          example: "Task with ID 999 not found"
